@@ -1,0 +1,27 @@
+{
+  "sessions_per_host": 1,
+  "timeout_seconds": 120,
+  "startup_seconds": 100,
+  "recycle_after": 300,
+  "heartbeat_seconds": 30,
+  "disconnect_seconds": 90,
+  "poll_seconds": 15,
+  "batch": 1,
+  "max_rss_mb": 8192,
+  "campaign_profile": "school-lab-v1",
+  "edge_tolerance_mm": 0.0001,
+  "standard": "iso",
+  "third_angle": false,
+  "dpi": 180,
+  "tolerances": {
+    "volume_rel": 0.00001,
+    "volume_abs_mm3": 0.00001,
+    "area_rel": 0.00001,
+    "area_abs_mm2": 0.00001,
+    "bbox_mm": 0.02,
+    "hausdorff_mm": 0.03,
+    "samples": 512,
+    "mesh_mm": 0.02,
+    "seed": 42
+  }
+}

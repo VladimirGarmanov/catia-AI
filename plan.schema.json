@@ -1,0 +1,1294 @@
+{
+  "$defs": {
+    "Arc": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "arc",
+          "title": "Kind",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "title": "End",
+          "type": "string"
+        },
+        "center": {
+          "title": "Center",
+          "type": "string"
+        },
+        "ccw": {
+          "title": "Ccw",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "start",
+        "end",
+        "center",
+        "ccw"
+      ],
+      "title": "Arc",
+      "type": "object"
+    },
+    "Boolean": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "boolean",
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "tool_body": {
+          "title": "Tool Body",
+          "type": "string"
+        },
+        "combine": {
+          "enum": [
+            "join",
+            "cut",
+            "intersect"
+          ],
+          "title": "Combine",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "tool_body",
+        "combine"
+      ],
+      "title": "Boolean",
+      "type": "object"
+    },
+    "Circle": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "circle",
+          "title": "Kind",
+          "type": "string"
+        },
+        "center": {
+          "title": "Center",
+          "type": "string"
+        },
+        "radius": {
+          "exclusiveMinimum": 0,
+          "title": "Radius",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "center",
+        "radius"
+      ],
+      "title": "Circle",
+      "type": "object"
+    },
+    "Constraint": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "x",
+            "y",
+            "radius",
+            "diameter",
+            "coincident",
+            "horizontal",
+            "vertical",
+            "parallel",
+            "perpendicular",
+            "tangent",
+            "distance",
+            "length",
+            "angle",
+            "concentric",
+            "equal_length"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Refs",
+          "type": "array"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "driving": {
+          "default": true,
+          "title": "Driving",
+          "type": "boolean"
+        },
+        "provenance": {
+          "default": "source",
+          "enum": [
+            "source",
+            "synthesized"
+          ],
+          "title": "Provenance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "refs"
+      ],
+      "title": "Constraint",
+      "type": "object"
+    },
+    "Ellipse": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ellipse",
+          "title": "Kind",
+          "type": "string"
+        },
+        "center": {
+          "title": "Center",
+          "type": "string"
+        },
+        "axis": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Axis",
+          "type": "array"
+        },
+        "major": {
+          "exclusiveMinimum": 0,
+          "title": "Major",
+          "type": "number"
+        },
+        "minor": {
+          "exclusiveMinimum": 0,
+          "title": "Minor",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "center",
+        "axis",
+        "major",
+        "minor"
+      ],
+      "title": "Ellipse",
+      "type": "object"
+    },
+    "Extrude": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "extrude",
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "sketch": {
+          "title": "Sketch",
+          "type": "string"
+        },
+        "combine": {
+          "enum": [
+            "new",
+            "join",
+            "cut",
+            "intersect"
+          ],
+          "title": "Combine",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "one",
+            "two",
+            "symmetric"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "first": {
+          "title": "First",
+          "type": "number"
+        },
+        "second": {
+          "default": 0,
+          "title": "Second",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "sketch",
+        "combine",
+        "mode",
+        "first"
+      ],
+      "title": "Extrude",
+      "type": "object"
+    },
+    "Frame": {
+      "additionalProperties": false,
+      "properties": {
+        "origin": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "x": {
+          "default": [
+            1,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "X",
+          "type": "array"
+        },
+        "y": {
+          "default": [
+            0,
+            1,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Y",
+          "type": "array"
+        }
+      },
+      "title": "Frame",
+      "type": "object"
+    },
+    "Hole": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "hole",
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "support": {
+          "$ref": "#/$defs/Support"
+        },
+        "point": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Point",
+          "type": "array"
+        },
+        "direction": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Direction",
+          "type": "array"
+        },
+        "diameter": {
+          "exclusiveMinimum": 0,
+          "title": "Diameter",
+          "type": "number"
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth"
+        },
+        "head_diameter": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Head Diameter"
+        },
+        "head_depth": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Head Depth"
+        },
+        "head_angle": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Head Angle"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "support",
+        "point",
+        "direction",
+        "diameter"
+      ],
+      "title": "Hole",
+      "type": "object"
+    },
+    "Line": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "line",
+          "title": "Kind",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "start",
+        "end"
+      ],
+      "title": "Line",
+      "type": "object"
+    },
+    "Mirror": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "mirror",
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "point": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Point",
+          "type": "array"
+        },
+        "normal": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Normal",
+          "type": "array"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "point",
+        "normal"
+      ],
+      "title": "Mirror",
+      "type": "object"
+    },
+    "Pattern": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "linear_pattern",
+            "circular_pattern"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "string"
+        },
+        "origin": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "direction": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Direction",
+          "type": "array"
+        },
+        "count": {
+          "minimum": 2,
+          "title": "Count",
+          "type": "integer"
+        },
+        "spacing": {
+          "title": "Spacing",
+          "type": "number"
+        },
+        "second_direction": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Second Direction"
+        },
+        "second_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Second Count",
+          "type": "integer"
+        },
+        "second_spacing": {
+          "default": 1,
+          "title": "Second Spacing",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "seed",
+        "origin",
+        "direction",
+        "count",
+        "spacing"
+      ],
+      "title": "Pattern",
+      "type": "object"
+    },
+    "ProfileFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "loft",
+            "sweep"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Sections",
+          "type": "array"
+        },
+        "spine": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spine"
+        },
+        "combine": {
+          "enum": [
+            "new",
+            "join",
+            "cut"
+          ],
+          "title": "Combine",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "sections",
+        "combine"
+      ],
+      "title": "ProfileFeature",
+      "type": "object"
+    },
+    "Refine": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "fillet",
+            "chamfer",
+            "shell"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "after": {
+          "title": "After",
+          "type": "string"
+        },
+        "supports": {
+          "items": {
+            "$ref": "#/$defs/Support"
+          },
+          "minItems": 1,
+          "title": "Supports",
+          "type": "array"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "after",
+        "supports",
+        "value"
+      ],
+      "title": "Refine",
+      "type": "object"
+    },
+    "Revolve": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "revolve",
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "sketch": {
+          "title": "Sketch",
+          "type": "string"
+        },
+        "combine": {
+          "enum": [
+            "new",
+            "join",
+            "cut"
+          ],
+          "title": "Combine",
+          "type": "string"
+        },
+        "axis": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            }
+          ],
+          "title": "Axis",
+          "type": "array"
+        },
+        "first": {
+          "title": "First",
+          "type": "number"
+        },
+        "second": {
+          "default": 0,
+          "title": "Second",
+          "type": "number"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "sketch",
+        "combine",
+        "axis",
+        "first"
+      ],
+      "title": "Revolve",
+      "type": "object"
+    },
+    "Sketch": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "sketch",
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "frame": {
+          "$ref": "#/$defs/Frame"
+        },
+        "points": {
+          "additionalProperties": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Points",
+          "type": "object"
+        },
+        "curves": {
+          "additionalProperties": {
+            "discriminator": {
+              "mapping": {
+                "arc": "#/$defs/Arc",
+                "circle": "#/$defs/Circle",
+                "ellipse": "#/$defs/Ellipse",
+                "line": "#/$defs/Line",
+                "spline": "#/$defs/Spline"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Line"
+              },
+              {
+                "$ref": "#/$defs/Arc"
+              },
+              {
+                "$ref": "#/$defs/Circle"
+              },
+              {
+                "$ref": "#/$defs/Ellipse"
+              },
+              {
+                "$ref": "#/$defs/Spline"
+              }
+            ]
+          },
+          "title": "Curves",
+          "type": "object"
+        },
+        "loops": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Loops",
+          "type": "array"
+        },
+        "construction": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Construction",
+          "type": "array"
+        },
+        "constraints": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Constraint"
+          },
+          "title": "Constraints",
+          "type": "array"
+        },
+        "fully_defined_required": {
+          "default": false,
+          "title": "Fully Defined Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "body",
+        "frame",
+        "points",
+        "curves",
+        "loops"
+      ],
+      "title": "Sketch",
+      "type": "object"
+    },
+    "Spline": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "spline",
+          "title": "Kind",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Points",
+          "type": "array"
+        },
+        "representation": {
+          "enum": [
+            "interpolated",
+            "control"
+          ],
+          "title": "Representation",
+          "type": "string"
+        },
+        "degree": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Degree"
+        },
+        "knots": {
+          "default": [],
+          "items": {
+            "type": "number"
+          },
+          "title": "Knots",
+          "type": "array"
+        },
+        "weights": {
+          "default": [],
+          "items": {
+            "type": "number"
+          },
+          "title": "Weights",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "points",
+        "representation"
+      ],
+      "title": "Spline",
+      "type": "object"
+    },
+    "Support": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "edge",
+            "face"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "center": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Center"
+        },
+        "point_on": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Point On"
+        },
+        "geometry": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Geometry"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Size"
+        },
+        "midpoint": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Midpoint"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direction"
+        },
+        "adjacent": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Adjacent",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Support",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "units": {
+      "const": "mm,rad",
+      "default": "mm,rad",
+      "title": "Units",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "parametric_part",
+        "reference_solid"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "steps": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "boolean": "#/$defs/Boolean",
+            "chamfer": "#/$defs/Refine",
+            "circular_pattern": "#/$defs/Pattern",
+            "extrude": "#/$defs/Extrude",
+            "fillet": "#/$defs/Refine",
+            "hole": "#/$defs/Hole",
+            "linear_pattern": "#/$defs/Pattern",
+            "loft": "#/$defs/ProfileFeature",
+            "mirror": "#/$defs/Mirror",
+            "revolve": "#/$defs/Revolve",
+            "shell": "#/$defs/Refine",
+            "sketch": "#/$defs/Sketch",
+            "sweep": "#/$defs/ProfileFeature"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Sketch"
+          },
+          {
+            "$ref": "#/$defs/Extrude"
+          },
+          {
+            "$ref": "#/$defs/Revolve"
+          },
+          {
+            "$ref": "#/$defs/Refine"
+          },
+          {
+            "$ref": "#/$defs/Boolean"
+          },
+          {
+            "$ref": "#/$defs/Mirror"
+          },
+          {
+            "$ref": "#/$defs/Hole"
+          },
+          {
+            "$ref": "#/$defs/ProfileFeature"
+          },
+          {
+            "$ref": "#/$defs/Pattern"
+          }
+        ]
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "reference_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reference Sha256"
+    }
+  },
+  "required": [
+    "kind",
+    "steps"
+  ],
+  "title": "Plan",
+  "type": "object"
+}

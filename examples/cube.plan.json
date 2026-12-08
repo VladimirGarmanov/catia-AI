@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0",
+  "units": "mm,rad",
+  "kind": "parametric_part",
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "body": "b1",
+      "frame": {
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "points": {
+        "p1": [
+          0.0,
+          0.0
+        ],
+        "p2": [
+          10.0,
+          0.0
+        ],
+        "p3": [
+          10.0,
+          10.0
+        ],
+        "p4": [
+          0.0,
+          10.0
+        ]
+      },
+      "curves": {
+        "c1": {
+          "kind": "line",
+          "start": "p1",
+          "end": "p2"
+        },
+        "c2": {
+          "kind": "line",
+          "start": "p2",
+          "end": "p3"
+        },
+        "c3": {
+          "kind": "line",
+          "start": "p3",
+          "end": "p4"
+        },
+        "c4": {
+          "kind": "line",
+          "start": "p4",
+          "end": "p1"
+        }
+      },
+      "loops": [
+        [
+          "c1",
+          "c2",
+          "c3",
+          "c4"
+        ]
+      ],
+      "construction": [],
+      "constraints": [
+        {
+          "kind": "horizontal",
+          "refs": [
+            "c1"
+          ],
+          "value": null,
+          "driving": true,
+          "provenance": "synthesized"
+        },
+        {
+          "kind": "vertical",
+          "refs": [
+            "c2"
+          ],
+          "value": null,
+          "driving": true,
+          "provenance": "synthesized"
+        },
+        {
+          "kind": "horizontal",
+          "refs": [
+            "c3"
+          ],
+          "value": null,
+          "driving": true,
+          "provenance": "synthesized"
+        },
+        {
+          "kind": "vertical",
+          "refs": [
+            "c4"
+          ],
+          "value": null,
+          "driving": true,
+          "provenance": "synthesized"
+        },
+        {
+          "kind": "x",
+          "refs": [
+            "p1"
+          ],
+          "value": 0.0,
+          "driving": true,
+          "provenance": "synthesized"
+        },
+        {
+          "kind": "y",
+          "refs": [
+            "p1"
+          ],
+          "value": 0.0,
+          "driving": true,
+          "provenance": "synthesized"
+        },
+        {
+          "kind": "x",
+          "refs": [
+            "p2"
+          ],
+          "value": 10.0,
+          "driving": true,
+          "provenance": "synthesized"
+        },
+        {
+          "kind": "y",
+          "refs": [
+            "p3"
+          ],
+          "value": 10.0,
+          "driving": true,
+          "provenance": "synthesized"
+        }
+      ],
+      "fully_defined_required": true
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "body": "b1",
+      "sketch": "s1",
+      "combine": "new",
+      "mode": "one",
+      "first": 10.0,
+      "second": 0.0
+    }
+  ],
+  "reference_sha256": null
+}

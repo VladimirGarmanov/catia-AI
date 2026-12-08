@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: farm
+      POSTGRES_USER: farm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup.sh}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U farm"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: {context: "..", dockerfile: deploy/Dockerfile}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql://farm:${POSTGRES_PASSWORD}@db/farm
+      FARM_DATA: /data
+      ADMIN_SECRET: ${ADMIN_SECRET}
+      ENROLL_SECRET: ${ENROLL_SECRET}
+      WORKER_SECRET: ${WORKER_SECRET}
+      SESSION_LIMIT: ${SESSION_LIMIT:-15}
+      MAX_ATTEMPTS: ${MAX_ATTEMPTS:-3}
+      LEASE_SECONDS: ${LEASE_SECONDS:-300}
+    volumes:
+      - ${DATA_DIR:?set DATA_DIR}:/data
+      - ${SOURCE_DIR:?set SOURCE_DIR}:/sources:ro
+  ingest:
+    profiles: [tools]
+    build: {context: "..", dockerfile: deploy/Ingest.Dockerfile}
+    environment:
+      DATABASE_URL: postgresql://farm:${POSTGRES_PASSWORD}@db/farm
+      FARM_DATA: /data
+    volumes:
+      - ${DATA_DIR}:/data
+      - ${SOURCE_DIR}:/sources:ro
+  tls:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["443:443"]
+    depends_on: [api]
+    environment:
+      FARM_HOST: ${FARM_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+volumes: {pg: {}, caddy: {}}

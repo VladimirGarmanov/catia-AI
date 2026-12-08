@@ -1,0 +1,7 @@
+**
+!requirements-*.txt
+!farm
+!farm/*.py
+!farm/db.sql
+!deploy
+!deploy/*Dockerfile

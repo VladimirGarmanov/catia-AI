@@ -1,0 +1,6 @@
+-r requirements-coordinator.txt
+cadquery==2.8.0
+pyarrow==26.0.1
+h5py==3.16.0
+plyfile==1.1.5
+matplotlib==3.11.2
