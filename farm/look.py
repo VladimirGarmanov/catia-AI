@@ -31,6 +31,13 @@ STATES = {
     "uploading results": "отправляет результаты",
     "error, retrying": "ошибка, повтор",
 }
+EVENTS = {
+    "done": "✓ готово",
+    "started": "начал",
+    "failed": "✗ ошибка",
+    "returned_unstarted": "↩ вернул в очередь",
+    "lease_expired": "⌛ аренда истекла",
+}
 SPIN = "✻✺✹✸✷✶✵✴"
 
 
@@ -96,7 +103,8 @@ def worker_screen(agent):
         head.add_row("⏺", Text(agent.problem, style=WARN))
     parts = [frame(head, "CATIA FARM", agent.name)]
     log = []
-    for s in agent.lane_states():
+    states = agent.lane_states()
+    for s in states:
         log += s.get("log", [])
         grid = Table.grid(padding=(0, 1))
         grid.add_column(width=2)
@@ -117,7 +125,7 @@ def worker_screen(agent):
             ("   работает " + ago(time.time() - s.get("started", time.time())), DIM)))
         if s.get("last_error"):
             grid.add_row("", Text("последняя ошибка: " + s["last_error"], style=BAD))
-        parts.append(frame(grid, f"линия {s.get('lane', 0)}"))
+        parts.append(frame(grid, "CATIA" if len(states) == 1 else f"CATIA #{s.get('lane', 0) + 1}"))
     lines = Text()
     for ts, text in sorted(log)[-12:]:
         style = OK if text.startswith("✓") else BAD if text.startswith("✗") else SAND
@@ -221,7 +229,9 @@ def boss_screen(s):
         events.append("> ", style=CORAL)
         events.append(e["ts"].strftime("%H:%M:%S "), style=DIM)
         events.append(f"{e['worker'] or '—'} ", style=SAND)
-        events.append(e["code"], style=OK if good else BAD if e["code"] != "returned_unstarted" else DIM)
+        quiet = e["code"] in ("returned_unstarted", "lease_expired")
+        events.append(EVENTS.get(e["code"], "✗ " + e["code"]),
+                      style=OK if good else DIM if quiet else BAD)
         events.append(f"  {e['item'] or ''}\n", style=DIM)
     bottom.add_row(frame(reasons or Text("ошибок нет", style=DIM), "причины ошибок"),
                    frame(events or Text("пока тихо", style=DIM), "события"))
