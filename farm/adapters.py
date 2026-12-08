@@ -130,20 +130,29 @@ def gallery_constraints(s, source, raws, scale):
         mapped[key] = cid
     require(set(source["curves"]) <= mapped.keys(), "unused_source_geometry")
     result = []
+    # Each type lists the accepted key layouts. Fusion r1.0.1 stores a coincidence as
+    # point + entity (dataset probe 2026-12-08); entity_one/entity_two is kept for others.
     rules = {
-        "HorizontalConstraint": ("horizontal", ["line"]),
-        "VerticalConstraint": ("vertical", ["line"]),
-        "CoincidentConstraint": ("coincident", ["entity_one", "entity_two"]),
-        "ParallelConstraint": ("parallel", ["line_one", "line_two"]),
-        "PerpendicularConstraint": ("perpendicular", ["line_one", "line_two"]),
-        "TangentConstraint": ("tangent", ["curve_one", "curve_two"]),
-        "ConcentricConstraint": ("concentric", ["entity_one", "entity_two"]),
+        "HorizontalConstraint": ("horizontal", [["line"]]),
+        "VerticalConstraint": ("vertical", [["line"]]),
+        "CoincidentConstraint": ("coincident", [["point", "entity"], ["entity_one", "entity_two"]]),
+        "ParallelConstraint": ("parallel", [["line_one", "line_two"]]),
+        "PerpendicularConstraint": ("perpendicular", [["line_one", "line_two"]]),
+        "TangentConstraint": ("tangent", [["curve_one", "curve_two"]]),
+        "ConcentricConstraint": ("concentric", [["entity_one", "entity_two"]]),
     }
-    for item in source["constraints"].values():
+
+    def refs(item, layouts):
+        keys = next((k for k in layouts if all(x in item for x in k)), None)
+        require(keys, "unsupported_constraint_shape", f"{item['type']}: {sorted(item)}")
+        require(all(item[k] in mapped for k in keys), "unmapped_constraint_reference", item["type"])
+        return [mapped[item[k]] for k in keys]
+
+    for item in source.get("constraints", {}).values():
         require(item["type"] in rules, "unsupported_constraint", item["type"])
-        kind, keys = rules[item["type"]]
-        result.append(Constraint(kind=kind, refs=[mapped[item[k]] for k in keys]))
-    for item in source["dimensions"].values():
+        kind, layouts = rules[item["type"]]
+        result.append(Constraint(kind=kind, refs=refs(item, layouts)))
+    for item in source.get("dimensions", {}).values():
         typ = item["type"]
         require(not item["parameter"].get("expression"), "unsupported_parameter_expression")
         types = {
@@ -157,13 +166,13 @@ def gallery_constraints(s, source, raws, scale):
                 item["orientation"] == "AlignedDimensionOrientation",
                 "unsupported_dimension_orientation",
             )
-            keys = ["entity_one", "entity_two"]
+            layouts = [["entity_one", "entity_two"]]
         else:
-            keys = [next((k for k in ("entity", "curve", "circle", "arc") if k in item), "entity")]
+            layouts = [[k] for k in ("entity", "curve", "circle", "arc")]
         result.append(
             Constraint(
                 kind=types[typ],
-                refs=[mapped[item[k]] for k in keys],
+                refs=refs(item, layouts),
                 value=item["parameter"]["value"] * scale,
                 driving=item["is_driving"],
             )

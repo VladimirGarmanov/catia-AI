@@ -11,7 +11,10 @@ from .common import Reject, require
 
 TTL = int(os.getenv("LEASE_SECONDS", "300"))
 MAX = int(os.getenv("MAX_ATTEMPTS", "3"))
-SLOTS = int(os.getenv("SESSION_LIMIT", "15"))
+# Every school computer has its own CATIA licence, so the slot limit is only a safety cap.
+SLOTS = int(os.getenv("SESSION_LIMIT", "1000"))
+# A slot whose machine has not sent a heartbeat for this long is treated as gone.
+SLOT_STALE = int(os.getenv("SLOT_STALE_SECONDS", str(3 * TTL)))
 
 
 @contextmanager
@@ -52,10 +55,50 @@ def check_slot(c, worker, token):
         raise Reject("slot_lost")
 
 
+def boot_grace(c):
+    """The boss was asleep or restarting: give every live lease a fresh TTL.
+
+    Workers keep building while the boss is away and upload when it returns;
+    expiring their leases at boot would throw that finished work away.
+    """
+    c.execute(
+        """UPDATE jobs SET deadline=clock_timestamp()+%s*interval '1 second'
+        WHERE status='leased' AND publication IS NULL""",
+        (TTL,),
+    )
+    c.execute("UPDATE slots SET last_seen=now()")
+
+
+def reap_slots(c):
+    """Forget slots of machines that went silent (switched off, unplugged, reimaged)."""
+    gone = c.execute(
+        "DELETE FROM slots WHERE last_seen < now() - %s*interval '1 second' RETURNING token,worker",
+        (SLOT_STALE,),
+    ).fetchall()
+    for r in gone:
+        c.execute(
+            """UPDATE jobs SET deadline=clock_timestamp() WHERE slot=%s AND status='leased'
+            AND publication IS NULL""",
+            (r["token"],),
+        )
+    return gone
+
+
+def release_unstarted(c, r):
+    """Return a leased job the worker never attempted, without charging an attempt."""
+    c.execute(
+        """UPDATE jobs SET status='pending',deadline=NULL,slot=NULL,reason=NULL,detail=NULL
+        WHERE id=%s""",
+        (r["id"],),
+    )
+    event(c, r, "returned_unstarted")
+
+
 def reap(c):
+    reap_slots(c)
     rows = c.execute(
         """UPDATE jobs SET status=CASE WHEN started IS NOT NULL AND attempts >= %s THEN 'failed' ELSE 'pending' END,
-        reason='lease_expired',deadline=NULL WHERE status='leased' AND publication IS NULL
+        reason='lease_expired',deadline=NULL,slot=NULL WHERE status='leased' AND publication IS NULL
         AND deadline<=clock_timestamp() RETURNING id,epoch,worker""",
         (MAX,),
     )

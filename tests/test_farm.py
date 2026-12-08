@@ -123,8 +123,6 @@ def test_pilot_ingest_http_and_nist_group(db, tmp_path, monkeypatch):
     from farm.api import app
     from farm.catalog import ingest, report
 
-    for k in ("ADMIN_SECRET", "ENROLL_SECRET", "WORKER_SECRET"):
-        monkeypatch.setenv(k, k)
     source = tmp_path / "cube.json"
     write_json(source, cube().model_dump(mode="json"))
     step = tmp_path / "cube.step"
@@ -150,13 +148,8 @@ def test_pilot_ingest_http_and_nist_group(db, tmp_path, monkeypatch):
     with TestClient(app) as client:
         import uuid
 
-        enrolled = client.post(
-            "/enroll", json={"name": "lab-01"}, headers={"Authorization": "Bearer ENROLL_SECRET"}
-        )
-        assert enrolled.status_code == 200
-        headers = {"x-worker": "lab-01", "authorization": "Bearer " + enrolled.json()["key"]}
-        assert client.get("/").status_code == 401
-        assert client.get("/", auth=("admin", "ADMIN_SECRET")).status_code == 200
+        headers = {"x-worker": "lab-01"}
+        assert client.get("/hello").json()["farm"] == "catia"
         assert client.post("/available", json={"version": "test"}, headers=headers).json()["work"]
         nonce = str(uuid.uuid4())
         assert (

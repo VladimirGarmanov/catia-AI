@@ -1,4 +1,8 @@
--r requirements-coordinator.txt
+fastapi==0.165.2
+uvicorn==0.55.0
+psycopg[binary]==3.3.9
+pydantic==2.14.4
+python-multipart==0.0.34
 cadquery==2.8.0
 pyarrow==26.0.1
 h5py==3.16.0

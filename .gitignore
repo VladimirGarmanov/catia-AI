@@ -1,10 +1,6 @@
+.venv-boss/
 farm-data/
-deploy/enrollment.json
-deploy/farm-ca.crt
-deploy/update-public.key
 *.partial
-deploy/release-signing.key
-deploy/.env
 __pycache__/
 .pytest_cache/
 .ruff_cache/

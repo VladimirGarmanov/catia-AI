@@ -1,43 +1,56 @@
+"""Boss HTTP API. Plain HTTP on the private school network: machines identify by name only."""
+
 import asyncio
 import contextlib
-import hashlib
-import hmac
-import html
+import io
 import json
 import os
+import shutil
 import tempfile
+import zipfile
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from . import queue as q, storage
-from .common import Reject, identifier, require
+from .common import Reject, file_hash, identifier, require
+
+# Fields a worker needs to build one part; everything else stays on the boss.
+JOB_FIELDS = (
+    "id",
+    "epoch",
+    "item",
+    "dataset",
+    "source",
+    "license",
+    "split",
+    "input_hash",
+    "plan_hash",
+    "ref_hash",
+    "worker",
+    "reference_origin",
+    "source_provenance",
+)
+MAX_PACK = 200
 
 
-def secret(key):
-    return os.environ[key].encode()
+def worker(x_worker: str = Header()):
+    return identifier(x_worker)
 
 
-def worker_key(name):
-    return hmac.new(secret("WORKER_SECRET"), name.encode(), hashlib.sha256).hexdigest()
-
-
-def worker(x_worker: str = Header(), authorization: str = Header()):
-    name = identifier(x_worker)
-    if not hmac.compare_digest(authorization.encode(), ("Bearer " + worker_key(name)).encode()):
-        raise HTTPException(401)
-    return name
-
-
-def admin(creds: HTTPBasicCredentials = Depends(HTTPBasic())):
-    if creds.username != "admin" or not hmac.compare_digest(
-        creds.password.encode(), secret("ADMIN_SECRET")
-    ):
-        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+def settings():
+    """Worker profile and campaign version, edited on the boss in farm-settings.json."""
+    path = os.getenv("FARM_SETTINGS")
+    data = json.loads(Path(path).read_text(encoding="utf8")) if path and Path(path).is_file() else {}
+    return {
+        "version": os.getenv("FARM_VERSION", "unpinned"),
+        "repo": os.getenv("FARM_REPO", ""),
+        "worker": data.get("worker", {}),
+        "min_free_gb": data.get("min_free_gb", 20),
+    }
 
 
 def maintenance():
@@ -59,6 +72,8 @@ def maintenance():
 async def lifespan(app):
     storage.ROOT.mkdir(parents=True, exist_ok=True)
     q.init()
+    with q.db() as c:
+        q.boot_grace(c)
 
     async def recover():
         import logging
@@ -85,11 +100,14 @@ async def rejected(request, e):
     return JSONResponse({"reason": e.reason, "detail": e.detail}, status_code=409)
 
 
-@app.post("/enroll")
-def enroll(body: dict, authorization: str = Header()):
-    if not hmac.compare_digest(authorization.encode(), b"Bearer " + secret("ENROLL_SECRET")):
-        raise HTTPException(401)
-    return {"key": worker_key(identifier(body["name"]))}
+@app.get("/hello")
+def hello():
+    return {"farm": "catia"} | settings()
+
+
+def disk_ok():
+    free = shutil.disk_usage(storage.ROOT).free
+    return free >= settings()["min_free_gb"] * 1024**3
 
 
 @app.post("/available")
@@ -100,14 +118,13 @@ def available(body: dict, name=Depends(worker)):
             DO UPDATE SET seen=now(),telemetry=excluded.telemetry""",
             (name, q.Jsonb(body)),
         )
-        return {
-            "work": c.execute(
-                """SELECT NOT settings.paused AND NOT workers.paused AND
+        ready = c.execute(
+            """SELECT NOT settings.paused AND NOT workers.paused AND
             EXISTS(SELECT 1 FROM jobs WHERE status='pending') AS ready
             FROM settings,workers WHERE name=%s""",
-                (name,),
-            ).fetchone()["ready"]
-        }
+            (name,),
+        ).fetchone()["ready"]
+        return {"work": ready and disk_ok()}
 
 
 @app.post("/slot/{lane}")
@@ -118,6 +135,18 @@ def reserve(lane: int, body: dict, name=Depends(worker)):
         row = c.execute("SELECT worker,lane FROM slots WHERE token=%s", (token,)).fetchone()
         if row and row == {"worker": name, "lane": lane}:
             return {"slot": token}
+        # A restarted machine replaces its own previous slot for the same lane.
+        old = c.execute(
+            "SELECT token FROM slots WHERE worker=%s AND lane=%s", (name, lane)
+        ).fetchone()
+        if old:
+            c.execute(
+                """UPDATE jobs SET deadline=clock_timestamp() WHERE slot=%s AND status='leased'
+                AND publication IS NULL""",
+                (old["token"],),
+            )
+            c.execute("DELETE FROM slots WHERE token=%s", (old["token"],))
+            q.reap(c)
         value = q.reserve(c, name, lane)
         if value:
             c.execute("UPDATE slots SET token=%s WHERE token=%s", (token, value))
@@ -159,8 +188,7 @@ def bind_profile(slot: UUID, body: dict, name=Depends(worker)):
         return {"ok": True}
 
 
-@app.post("/lease/{slot}")
-def lease(slot: UUID, body: dict, name=Depends(worker)):
+def take(slot, name, count):
     with q.db() as c:
         require(
             c.execute(
@@ -168,7 +196,90 @@ def lease(slot: UUID, body: dict, name=Depends(worker)):
             ).fetchone(),
             "worker_profile_required",
         )
-        return q.lease(c, name, slot, max(1, min(32, int(body.get("count", 1)))))
+        if not disk_ok():
+            return []
+        return q.lease(c, name, slot, max(1, min(MAX_PACK, int(count))))
+
+
+@app.post("/lease/{slot}")
+def lease(slot: UUID, body: dict, name=Depends(worker)):
+    return take(slot, name, body.get("count", 1))
+
+
+@app.post("/pack/{slot}")
+def pack(slot: UUID, body: dict, name=Depends(worker)):
+    """Lease up to `count` jobs and send them as one ZIP: manifest, plans and references.
+
+    A repeated call for the same slot returns the same still-open leases, so a worker
+    that lost the response simply asks again.
+    """
+    jobs = take(slot, name, body.get("count", 1))
+    if not jobs:
+        return Response(status_code=204)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        manifest = [{k: j.get(k) for k in JOB_FIELDS} for j in jobs]
+        z.writestr("manifest.json", json.dumps(manifest, default=str))
+        for kind, key in (("plans", "plan_hash"), ("refs", "ref_hash")):
+            for sha in sorted({j[key] for j in jobs}):
+                z.write(storage.blob_path(sha), f"{kind}/{sha}")
+    return Response(buffer.getvalue(), media_type="application/zip")
+
+
+def settle(name, slot, entry, folder):
+    """Apply one reported outcome. Returns "ok" or the reason the boss refused it."""
+    job, epoch = int(entry["id"]), int(entry["epoch"])
+    with q.db() as c:
+        row = c.execute("SELECT * FROM jobs WHERE id=%s", (job,)).fetchone()
+        if row and row["status"] == "done" and row["worker"] == name and row["epoch"] == epoch:
+            return "ok"  # an upload repeated after a lost response
+        try:
+            r = q.fence(c, job, name, slot, epoch)
+        except Reject as e:
+            return e.reason
+        if entry["status"] == "skipped":
+            q.release_unstarted(c, r)
+            return "ok"
+        q.start(c, r)
+        if entry["status"] == "failed":
+            r = c.execute("SELECT * FROM jobs WHERE id=%s", (job,)).fetchone()
+            q.fail(
+                c,
+                r,
+                identifier(entry.get("reason") or "native_failure"),
+                str(entry.get("detail", "")),
+                entry.get("retry") is True,
+            )
+            return "ok"
+    require(entry["status"] == "done", "invalid_result_status")
+    try:
+        storage.commit(job, name, slot, epoch, folder / f"{job}.zip", entry["sha256"])
+    except Reject as e:
+        return e.reason
+    return "ok"
+
+
+@app.put("/results/{slot}")
+async def results(slot: UUID, request: Request, x_sha256: str = Header(), name=Depends(worker)):
+    """One upload for a whole pack: results.json plus <job>.zip for every finished part."""
+    with tempfile.TemporaryDirectory(dir=storage.ROOT) as d:
+        folder = Path(d)
+        upload = folder / "upload.zip"
+        with upload.open("wb") as f:
+            async for chunk in request.stream():
+                f.write(chunk)
+        require(file_hash(upload) == x_sha256, "upload_hash_mismatch")
+        with zipfile.ZipFile(upload) as z:
+            entries = json.loads(z.read("results.json"))
+            for e in entries:
+                if e["status"] == "done":
+                    inner = f"{int(e['id'])}.zip"
+                    with z.open(inner) as src, (folder / inner).open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+        outcome = {}
+        for e in entries:
+            outcome[str(e["id"])] = await run_in_threadpool(settle, name, str(slot), e, folder)
+    return {"results": outcome}
 
 
 @app.post("/job/{job}/{epoch}/{slot}/{action}")
@@ -211,84 +322,3 @@ async def result(
                 f.write(chunk)
         await run_in_threadpool(storage.commit, job, name, str(slot), epoch, dest, x_sha256)
     return {"accepted": True}
-
-
-@app.post("/admin", dependencies=[Depends(admin)])
-async def control(request: Request):
-    form = await request.form()
-    require(
-        hmac.compare_digest(str(form.get("csrf", "")).encode(), csrf().encode()), "invalid_form"
-    )
-    op, key = form["op"], form.get("key", "")
-    with q.db() as c:
-        if op == "global":
-            c.execute("UPDATE settings SET paused=NOT paused")
-        elif op == "worker":
-            c.execute("UPDATE workers SET paused=NOT paused WHERE name=%s", (key,))
-        elif op == "retry":
-            c.execute(
-                """UPDATE jobs SET status='pending',attempts=0,reason=NULL,detail=NULL
-                WHERE reason=%s AND status='failed' AND plan_hash IS NOT NULL AND ref_hash IS NOT NULL""",
-                (key,),
-            )
-        else:
-            raise HTTPException(400)
-    return RedirectResponse("/", 303)
-
-
-def csrf():
-    return hmac.new(secret("ADMIN_SECRET"), b"panel-actions-v1", hashlib.sha256).hexdigest()
-
-
-@app.get("/", response_class=HTMLResponse, dependencies=[Depends(admin)])
-def panel():
-    def esc(x):
-        return html.escape(str(x), quote=True)
-
-    def button(op, key, label):
-        return (
-            f'<form method="post" action="/admin"><input type="hidden" name="csrf" value="{csrf()}">'
-            f'<input type="hidden" name="op" value="{op}"><input type="hidden" name="key" value="{esc(key)}">'
-            f"<button>{esc(label)}</button></form>"
-        )
-
-    with q.db() as c:
-        counts = {
-            r["status"]: r["n"]
-            for r in c.execute("SELECT status,count(*) n FROM jobs GROUP BY status")
-        }
-        workers = c.execute("""SELECT w.*,seen>now()-interval '95 seconds' AS live,
-            (SELECT count(*) FROM jobs j WHERE j.worker=w.name AND status='done'
-            AND finished>now()-interval '1 hour') AS rate FROM workers w ORDER BY name""").fetchall()
-        reasons = c.execute(
-            "SELECT reason,count(*) n FROM jobs WHERE status='failed' GROUP BY reason ORDER BY n DESC LIMIT 20"
-        ).fetchall()
-        paused = c.execute("SELECT paused FROM settings").fetchone()["paused"]
-    rate = sum(w["rate"] for w in workers)
-    left = counts.get("pending", 0) + counts.get("leased", 0)
-    eta = f"{left / rate:.1f} h" if rate else "—"
-    body = f"<h1>CATIA farm</h1><p>{esc(json.dumps(counts))} · ETA {eta}</p>" + button(
-        "global", "", "Resume" if paused else "Pause"
-    )
-    for w in workers:
-        body += (
-            f"<h3>{esc(w['name'])} · {'online' if w['live'] else 'offline'} · {w['rate']}/h</h3>"
-            f"<pre>{esc(json.dumps(w['telemetry'], ensure_ascii=False))}</pre>"
-            + button("worker", w["name"], "Resume" if w["paused"] else "Pause")
-        )
-    for r in reasons:
-        body += button("retry", r["reason"], f"Retry {r['n']} × {r['reason']}")
-    return (
-        '<html><meta charset="utf-8"><meta http-equiv="refresh" content="30"><title>CATIA farm</title>'
-        + body
-        + "</html>"
-    )
-
-
-@app.get("/release-files/{filename}")
-def release_file(filename: str, name=Depends(worker)):
-    require(filename in {"manifest.json", "manifest.sig", "worker.zip"}, "invalid_release")
-    path = storage.ROOT / "release" / filename
-    if not path.is_file():
-        raise HTTPException(404)
-    return FileResponse(path)

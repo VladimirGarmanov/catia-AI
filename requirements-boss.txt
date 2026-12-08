@@ -1,0 +1,4 @@
+-r requirements-ingest.txt
+pgserver==0.1.4
+rich==15.0.0
+httpx==0.29.0

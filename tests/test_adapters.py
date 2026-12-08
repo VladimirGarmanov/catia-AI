@@ -169,3 +169,46 @@ def test_parquet_selected_offsets(tmp_path):
     pq.write_table(pa.table({"id": [str(x) for x in range(20)]}), path, row_group_size=4)
     result = list(rows([path], ["id"], {path: {11, 18}}))
     assert [(offset, r["id"]) for _, offset, r in result] == [(11, "11"), (18, "18")]
+
+
+def test_fusion_r101_point_entity_coincidence_without_dimensions():
+    """Layout seen in the real r1.0.1 release by the dataset probe (2026-12-08)."""
+
+    def xyz(x, y, z=0.0):
+        return dict(type="Point3D", x=x, y=y, z=z)
+
+    def vec(x, y, z):
+        return dict(type="Vector3D", x=x, y=y, z=z)
+
+    corners = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    points = {f"p{i}": xyz(*c) for i, c in enumerate(corners)}
+    curves, profile = {}, []
+    for i in range(4):
+        a_, b_ = f"p{i}", f"p{(i + 1) % 4}"
+        curves[f"l{i}"] = dict(type="SketchLine", start_point=a_, end_point=b_)
+        profile.append(dict(type="Line3D", start_point=points[a_], end_point=points[b_],
+                            curve=f"l{i}"))
+    sketch = dict(
+        type="Sketch", points=points, curves=curves,
+        constraints={"h": dict(type="HorizontalConstraint", line="l0"),
+                     "c": dict(type="CoincidentConstraint", point="p1", entity="l1")},
+        profiles={"pr": {"loops": [{"is_outer": True, "profile_curves": profile}]}},
+        transform=dict(origin=xyz(0, 0), x_axis=vec(1, 0, 0), y_axis=vec(0, 1, 0),
+                       z_axis=vec(0, 0, 1)),
+        reference_plane=dict(type="ConstructionPlane"),
+    )
+    feature = dict(
+        type="ExtrudeFeature", operation="NewBodyFeatureOperation",
+        profiles=[dict(sketch="s", profile="pr")],
+        start_extent=dict(type="ProfilePlaneStartDefinition"),
+        extent_type="OneSideFeatureExtentType",
+        extent_one=dict(type="DistanceExtentDefinition", distance=dict(value=2.0),
+                        taper_angle=dict(value=0.0)),
+    )
+    raw = dict(entities=dict(s=sketch, f=feature), timeline=[dict(entity="s"), dict(entity="f")])
+    plan = a.deep(raw, 10, True)
+    kinds = [c.kind for c in plan.steps[0].constraints]
+    assert kinds == ["horizontal", "coincident"] and plan.steps[1].first == 20
+    sketch["constraints"]["c"] = dict(type="CoincidentConstraint", odd="p1")
+    with pytest.raises(Reject, match="unsupported_constraint_shape"):
+        a.deep(raw, 10, True)
